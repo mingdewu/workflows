@@ -23,49 +23,72 @@
 - **专用帮助菜单与路由安全防护**：新增 `Send Help Menu` 分支并在 `Command Clear` 中统一提取 `callback_data` 与 `reply_to_text`，解决原版 `help` 被误当生词入库以及空字段引用触发异常的问题。
 - **统一 Telegram HTML 渲染**：所有富文本响应统一使用 `parse_mode: "HTML"`（生词以 `<b>word</b>` 标记并对动态文本做 HTML 转义），确保 Telegram 稳定生成 `bold` entity，避免 `all_mastered` 漏抓生词。
 - **智能复习优先级与空词库保护**：`random shuffle words` 优先选取无 `Last Forgotten At` 记录或距今最早的未掌握词汇并在同组内 Fisher-Yates 洗牌；词库暂无待复习词时通过 `Check Has Unmastered Words` 友好提示，不再调用 Gemini 报错。
+- **画布泳道分组与无交叉连线布局**：使用 8 个彩色 `Sticky Note`（`画布分组：0` 至 `画布分组：7`）将全部 29 个功能节点划分为清晰泳道，按 `280px` 统一列距、从上到下严格对齐 `Switch` 输出端口，实现无交叉连线的清晰画布视图。
 
 ## 工作流程
 
 ```mermaid
 flowchart LR
-    T["Commands Input<br/>(Telegram Trigger)"] --> C["Command Clear<br/>提取文本/ChatID/回调/回复原文"]
-    C --> S{"New finish mastered Function<br/>(Switch 路由)"}
+    subgraph L0["0. 入口与路由"]
+        T["Commands Input<br/>(Telegram Trigger)"] --> C["Command Clear<br/>提取文本/ChatID/回调/回复原文"]
+        C --> S{"New finish mastered Function<br/>(Switch 路由)"}
+    end
 
-    S -->|"0: 回复含「重点复习」"| GWC["Generate Word Card<br/>(Gemini 2.5 Flash)"]
-    GWC --> EWA["Explain Words By AI<br/>(Telegram HTML 精讲卡片)"]
+    subgraph L1["1. 生词语境精讲"]
+        GWC["Generate Word Card<br/>(Gemini 2.5 Flash)"] --> EWA["Explain Words By AI<br/>(Telegram HTML 精讲卡片)"]
+    end
 
-    S -->|"1: /start /help help 帮助"| SHM["Send Help Menu<br/>(Telegram 帮助菜单)"]
+    subgraph L2["2. 帮助菜单"]
+        SHM["Send Help Menu<br/>(Telegram 帮助菜单)"]
+    end
 
-    S -->|"2: all_mastered"| GMW["Get Mastered Words<br/>(Code 提取加粗单词)"]
-    GMW --> FWN["Find Words in Notion<br/>(Notion 检索页面)"]
-    FWN --> MC["mastered check<br/>(Notion 勾选 Mastered)"]
-    MC --> AMM["All_Mastered message<br/>(Telegram 汇总反馈)"]
+    subgraph L3["3. 批量标记已掌握"]
+        GMW["Get Mastered Words<br/>(Code 提取加粗单词)"] --> FWN["Find Words in Notion<br/>(Notion 检索页面)"]
+        FWN --> MC["mastered check<br/>(Notion 勾选 Mastered)"]
+        MC --> AMM["All_Mastered message<br/>(Telegram 汇总反馈)"]
+    end
 
-    S -->|"3: article [数量]"| GNW["Get the new Words<br/>(Notion 拉取未掌握词)"]
-    GNW --> RSW["random shuffle words<br/>(遗忘优先 + 随机洗牌)"]
-    RSW --> CHW{"Check Has Unmastered Words<br/>(IF 是否有词)"}
-    CHW -->|"true"| MAD["Mark a Date<br/>(Notion 记录批次ID与日期)"]
-    CHW -->|"true"| GAK["Get Article Keywords<br/>(Set 提取关键词)"]
-    GAK --> AGG["Aggregate to 1 array<br/>(Aggregate 聚合数组)"]
-    AGG --> AG["Article Generate<br/>(Gemini 2.5 Flash 自适应短文)"]
-    AG --> RTU["Reply to User<br/>(Telegram + 内联按钮)"]
-    CHW -->|"false"| NUW["No Unmastered Words Reply<br/>(Telegram 空词库提示)"]
+    subgraph L4["4. 生成自适应英文短文"]
+        GNW["Get the new Words<br/>(Notion 拉取未掌握词)"] --> RSW["random shuffle words<br/>(遗忘优先 + 随机洗牌)"]
+        RSW --> CHW{"Check Has Unmastered Words<br/>(IF 是否有词)"}
+        CHW -->|"true"| MAD["Mark a Date<br/>(Notion 记录批次ID与日期)"]
+        CHW -->|"true"| GAK["Get Article Keywords<br/>(Set 提取关键词)"]
+        GAK --> AGG["Aggregate to 1 array<br/>(Aggregate 聚合数组)"]
+        AGG --> AG["Article Generate<br/>(Gemini 2.5 Flash 自适应短文)"]
+        AG --> RTU["Reply to User<br/>(Telegram + 内联按钮)"]
+        CHW -->|"false"| NUW["No Unmastered Words Reply<br/>(Telegram 空词库提示)"]
+    end
 
-    S -->|"4: not_yet"| RR["Review Reminder<br/>(Telegram ForceReply 引导)"]
+    subgraph L5["5. 重点复习引导"]
+        RR["Review Reminder<br/>(Telegram ForceReply 引导)"]
+    end
 
-    S -->|"5: new ... / 英文单词"| ANV["add new Vab<br/>(Code 清洗去重)"]
-    ANV --> CEN["Check Existing in Notion<br/>(Notion 判重查询)"]
-    CEN --> FNW["Filter New Words<br/>(Code 过滤已存在单词)"]
-    FNW --> HNW{"Has New Words<br/>(IF 是否有新词)"}
-    HNW -->|"true"| TTL["Translate to target Language<br/>(Google Translate zh-CN)"]
-    TTL --> CE["Create a elaborate<br/>(Notion 新建词条)"]
-    CE --> STM["Send a text message1<br/>(Telegram 汇总通知)"]
-    HNW -->|"false"| AER["Already Exists Reply<br/>(Telegram 重复提醒)"]
+    subgraph L6["6. 批量加词与去重"]
+        ANV["add new Vab<br/>(Code 清洗去重)"] --> CEN["Check Existing in Notion<br/>(Notion 判重查询)"]
+        CEN --> FNW["Filter New Words<br/>(Code 过滤已存在单词)"]
+        FNW --> HNW{"Has New Words<br/>(IF 是否有新词)"}
+        HNW -->|"true"| TTL["Translate to target Language<br/>(Google Translate zh-CN)"]
+        TTL --> CE["Create a elaborate<br/>(Notion 新建词条)"]
+        CE --> STM["Send a text message1<br/>(Telegram 汇总通知)"]
+        HNW -->|"false"| AER["Already Exists Reply<br/>(Telegram 重复提醒)"]
+    end
 
-    S -->|"6: Fallback / 7: Error"| RFH["Reply for help command<br/>(Telegram 兜底提示)"]
+    subgraph L7["7. 兜底与错误处理"]
+        RFH["Reply for help command<br/>(Telegram 兜底提示)"]
+    end
+
+    S -->|"0: 回复含「重点复习」"| GWC
+    S -->|"1: /start /help help 帮助"| SHM
+    S -->|"2: all_mastered"| GMW
+    S -->|"3: article [数量]"| GNW
+    S -->|"4: not_yet"| RR
+    S -->|"5: new ... / 英文单词"| ANV
+    S -->|"6: Fallback / 7: Error"| RFH
 ```
 
-### 节点说明（共 29 个节点）
+### 节点说明（共 29 个功能节点 + 8 个画布分组便签）
+
+> 画布中另包含 `画布分组：0. 入口与路由` 至 `画布分组：7. 兜底与错误处理` 共 8 个彩色 `Sticky Note` 泳道背景图层，分别对应下方 8 组逻辑区域，节点按统一列距排布，避免连线交叉。
 
 #### 入口与路由（3 个节点）
 1. **`Commands Input`**（`Telegram Trigger`）：监听 Telegram Bot 的 `message` 与 `callback_query` 事件。

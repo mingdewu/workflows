@@ -3,6 +3,134 @@
   "nodes": [
     {
       "parameters": {
+        "content": "## 0. 入口与指令路由\n接收 Telegram 消息与按钮回调，统一清洗字段后分发至 7 条业务分支。",
+        "height": 380,
+        "width": 800,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1100,
+        120
+      ],
+      "id": "4a20991b-e260-4f98-a193-bc332d57e6fb",
+      "name": "画布分组：0. 入口与路由"
+    },
+    {
+      "parameters": {
+        "content": "## 1. 生词语境精讲\n回复「重点复习」消息触发，Gemini 结合原文生成 HTML 精讲卡片。",
+        "height": 280,
+        "width": 660,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -100,
+        -760
+      ],
+      "id": "c260784c-2438-4e64-9319-5b74d1722760",
+      "name": "画布分组：1. 生词语境精讲"
+    },
+    {
+      "parameters": {
+        "content": "## 2. 帮助菜单\n响应 help / /help / /start / 帮助。",
+        "height": 280,
+        "width": 380,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -100,
+        -440
+      ],
+      "id": "3d490ff2-f4a5-4c8a-9308-e0b96b867d0c",
+      "name": "画布分组：2. 帮助菜单"
+    },
+    {
+      "parameters": {
+        "content": "## 3. 批量标记已掌握 (all_mastered)\n提取文章中加粗生词，在 Notion 中批量勾选 Mastered 并汇总反馈。",
+        "height": 280,
+        "width": 1220,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -100,
+        -120
+      ],
+      "id": "d2201d6a-e307-4a31-bc05-0bababca8e7c",
+      "name": "画布分组：3. 批量标记已掌握"
+    },
+    {
+      "parameters": {
+        "content": "## 4. 自适应英文短文生成 (article [数量])\n按遗忘优先级抽取未掌握词；上方并行更新练习日期，中间生成短文并附交互按钮，下方处理空词库提示。",
+        "height": 640,
+        "width": 2060,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -100,
+        200
+      ],
+      "id": "12c29f99-4cb7-44a8-a97e-f1740fb93840",
+      "name": "画布分组：4. 生成自适应英文短文"
+    },
+    {
+      "parameters": {
+        "content": "## 5. 重点复习引导 (not_yet)\n发送 ForceReply 引导消息并附原文。",
+        "height": 280,
+        "width": 380,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -100,
+        880
+      ],
+      "id": "db6e843d-e7f7-4ff7-807d-9cfbafae1150",
+      "name": "画布分组：5. 重点复习引导"
+    },
+    {
+      "parameters": {
+        "content": "## 6. 批量加词与 Notion 去重 (new / 英文单词)\n清洗去重后检索 Notion；上方翻译入库并单条汇总通知，下方提示已存在单词。",
+        "height": 460,
+        "width": 2060,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -100,
+        1200
+      ],
+      "id": "3d0e611f-b5f0-44ca-90fc-0e0567237531",
+      "name": "画布分组：6. 批量加词与去重"
+    },
+    {
+      "parameters": {
+        "content": "## 7. 兜底与错误处理\n处理未识别指令或路由异常。",
+        "height": 280,
+        "width": 380,
+        "color": 1
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -100,
+        1700
+      ],
+      "id": "fb27c548-c2cf-4358-a9f9-5a2d5b0f9027",
+      "name": "画布分组：7. 兜底与错误处理"
+    },
+    {
+      "parameters": {
         "updates": [
           "message",
           "callback_query"
@@ -12,10 +140,10 @@
       "type": "n8n-nodes-base.telegramTrigger",
       "typeVersion": 1.3,
       "position": [
-        -960,
-        200
+        -1040,
+        280
       ],
-      "id": "9292ecee-6ffd-4be3-8026-cd0a5c0964c0",
+      "id": "a6bbf3f9-5e35-48bd-934a-38e1303d5c7b",
       "name": "Commands Input"
     },
     {
@@ -23,25 +151,25 @@
         "assignments": {
           "assignments": [
             {
-              "id": "f4f34e40-e702-4127-8eb8-4a75bf56f7f9",
+              "id": "8e23b31d-d7a2-4030-9765-41620d5b140e",
               "name": "message.text",
               "value": "={{ ($json.message?.text ?? '').trim() }}",
               "type": "string"
             },
             {
-              "id": "1cdc5ff7-ee91-4025-80a2-ed48afcd9644",
+              "id": "9438a488-b55c-4e2b-b617-50c161c80752",
               "name": "message.chat.id",
               "value": "={{ $('Commands Input').item.json.message?.chat?.id ?? $('Commands Input').item.json.callback_query?.message?.chat?.id ?? $('Commands Input').item.json.callback_query?.from?.id }}",
               "type": "number"
             },
             {
-              "id": "c7d71afd-cf7c-4a37-8664-36aa4f2c5918",
+              "id": "673f4e4c-6632-4cd0-a399-b5bf125440e1",
               "name": "callback_data",
               "value": "={{ ($('Commands Input').item.json.callback_query?.data ?? '').trim().toLowerCase() }}",
               "type": "string"
             },
             {
-              "id": "6b895325-d2a6-45ad-902d-fc82eb083cb1",
+              "id": "e0b63ecc-f0fd-41cf-8c55-97124edeec50",
               "name": "reply_to_text",
               "value": "={{ $('Commands Input').item.json.message?.reply_to_message?.text ?? '' }}",
               "type": "string"
@@ -53,10 +181,10 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        -720,
-        200
+        -760,
+        280
       ],
-      "id": "dd54ca1d-97ec-4c85-a328-459783137bb9",
+      "id": "a7b89012-3a87-4bfb-a228-d9c4031496a2",
       "name": "Command Clear"
     },
     {
@@ -73,7 +201,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "626ac249-8ecd-4383-9878-a5217957c617",
+                    "id": "a9c8bf59-dbe2-4867-90c2-4b1e1f4f10b0",
                     "leftValue": "={{ ($json.reply_to_text ?? '').includes('重点复习') }}",
                     "rightValue": "",
                     "operator": {
@@ -96,7 +224,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "dc766a14-1763-4c16-8053-c7b31e67cc61",
+                    "id": "2df7a65c-1faf-4a2c-be2e-414701001bf3",
                     "leftValue": "={{ ($json.message?.text ?? '').toLowerCase() }}",
                     "rightValue": "^(/start|/help|help|帮助)$",
                     "operator": {
@@ -118,7 +246,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "8ba12188-1dba-4639-94a1-d4509e32a895",
+                    "id": "0c0b99a3-996c-4936-b626-1e67ed9a39e9",
                     "leftValue": "={{ ($json.callback_data || ($json.message?.text ?? '').toLowerCase()).trim() }}",
                     "rightValue": "all_mastered",
                     "operator": {
@@ -140,7 +268,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "90f5f4ee-99d6-4170-a1d0-0de98d543cef",
+                    "id": "12537ceb-a766-4edb-82ae-08faa8e4ea74",
                     "leftValue": "={{ ($json.message?.text ?? '').toLowerCase() }}",
                     "rightValue": "article",
                     "operator": {
@@ -162,7 +290,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "53da10b7-18e3-499f-9c46-2087b6fc210b",
+                    "id": "0bfbc326-ec64-4a89-90fc-42d71fc21a48",
                     "leftValue": "={{ ($json.callback_data || ($json.message?.text ?? '').toLowerCase()).trim() }}",
                     "rightValue": "not_yet",
                     "operator": {
@@ -184,7 +312,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "c5f9c38a-aa36-41d7-970b-d64b734cb414",
+                    "id": "335edb6c-2e4e-4907-a799-c70583e3552e",
                     "leftValue": "={{ ($json.message?.text ?? '').toLowerCase() }}",
                     "rightValue": "^(new\\s+.+|[a-zA-Z][a-zA-Z\\s\\-]*)$",
                     "operator": {
@@ -206,9 +334,9 @@
       "typeVersion": 3.4,
       "position": [
         -480,
-        200
+        280
       ],
-      "id": "3ab8be43-db67-416f-ad39-7315b1d28328",
+      "id": "b957cee0-a25b-40ab-91af-195f5fadad9c",
       "name": "New finish mastered Function",
       "onError": "continueErrorOutput"
     },
@@ -233,10 +361,10 @@
       "type": "@n8n/n8n-nodes-langchain.googleGemini",
       "typeVersion": 1.2,
       "position": [
-        -160,
-        -420
+        -40,
+        -620
       ],
-      "id": "6d66b2cc-62f3-4e73-81fa-942d5ee76c86",
+      "id": "d1528458-bfdc-449e-9eec-526a890c43d1",
       "name": "Generate Word Card"
     },
     {
@@ -251,10 +379,10 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        160,
-        -420
+        240,
+        -620
       ],
-      "id": "2a298cbc-b754-448b-b123-aa0c2d58eb78",
+      "id": "b9dfe239-32c3-4c36-9d72-9e8d33d79f63",
       "name": "Explain Words By AI"
     },
     {
@@ -269,10 +397,10 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        -160,
-        -240
+        -40,
+        -300
       ],
-      "id": "79864824-7902-4e79-ad04-002248552dbc",
+      "id": "f0e1626b-3ad9-44ca-bb46-9a041fcaf77a",
       "name": "Send Help Menu"
     },
     {
@@ -282,10 +410,10 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -160,
-        -60
+        -40,
+        20
       ],
-      "id": "bd18c277-cc10-4f33-96a0-cecb4d937e4e",
+      "id": "dfaabf0b-d688-4a95-bc19-5970552b542b",
       "name": "Get Mastered Words",
       "executeOnce": true
     },
@@ -317,10 +445,10 @@
       "type": "n8n-nodes-base.notion",
       "typeVersion": 2.2,
       "position": [
-        80,
-        -60
+        240,
+        20
       ],
-      "id": "e76102b4-b529-4393-8b9b-306b6da47453",
+      "id": "1390f723-9465-42e9-9926-e9539fc62e63",
       "name": "Find Words in Notion"
     },
     {
@@ -347,10 +475,10 @@
       "type": "n8n-nodes-base.notion",
       "typeVersion": 2.2,
       "position": [
-        320,
-        -60
+        520,
+        20
       ],
-      "id": "031154d7-d738-496d-8657-6b9eb79fbb44",
+      "id": "e9dc2fdf-eefa-4b78-8af2-053c384322e8",
       "name": "mastered check"
     },
     {
@@ -365,10 +493,10 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        560,
-        -60
+        800,
+        20
       ],
-      "id": "b14f0be3-e62a-4ccb-aa2b-7b64a07cfae5",
+      "id": "41cd48ef-5073-47c1-831f-bd24a80691a4",
       "name": "All_Mastered message",
       "executeOnce": true
     },
@@ -399,10 +527,10 @@
       "type": "n8n-nodes-base.notion",
       "typeVersion": 2.2,
       "position": [
-        -160,
-        180
+        -40,
+        480
       ],
-      "id": "87206733-2940-484b-b0f9-b1e5c5b2be13",
+      "id": "56000202-e7ae-44e9-9ce7-a58befb96f7d",
       "name": "Get the new Words",
       "alwaysOutputData": true
     },
@@ -413,10 +541,10 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        80,
-        180
+        240,
+        480
       ],
-      "id": "6aa058f1-8a53-41f5-808e-774b411896b8",
+      "id": "436c28fc-c019-4401-94fe-1a11c244f9b9",
       "name": "random shuffle words",
       "executeOnce": false
     },
@@ -431,7 +559,7 @@
           },
           "conditions": [
             {
-              "id": "c9fd1dd3-c326-49eb-aae8-b5487bc56192",
+              "id": "d67c9227-5dd9-4343-8398-f4583d7c18fd",
               "leftValue": "={{ Boolean($json.hasWords) }}",
               "rightValue": "",
               "operator": {
@@ -448,10 +576,10 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        320,
-        180
+        520,
+        480
       ],
-      "id": "adbd7d51-9426-451a-817a-263578771af2",
+      "id": "1b2b05c1-8fca-40d6-b7bb-0b5c366355e1",
       "name": "Check Has Unmastered Words"
     },
     {
@@ -466,10 +594,10 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        560,
-        320
+        800,
+        660
       ],
-      "id": "ffab66d2-d72a-46d9-90e0-d74b8d905632",
+      "id": "f0d1f45a-ccff-4f89-b16a-3971b82de2ed",
       "name": "No Unmastered Words Reply",
       "executeOnce": true
     },
@@ -502,10 +630,10 @@
       "type": "n8n-nodes-base.notion",
       "typeVersion": 2.2,
       "position": [
-        560,
-        60
+        800,
+        320
       ],
-      "id": "46638122-83a6-427e-bc7e-f79f3b52d99a",
+      "id": "e7d48d1d-2b12-45c7-9188-3b48d64c3d40",
       "name": "Mark a Date"
     },
     {
@@ -513,7 +641,7 @@
         "assignments": {
           "assignments": [
             {
-              "id": "6cfffaf2-4c9d-43ff-84bb-ae17386de586",
+              "id": "85b51ac8-73bd-446f-8e59-ec3ce0ea1035",
               "name": "property_word",
               "value": "={{ $json.property_word }}",
               "type": "string"
@@ -525,10 +653,10 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        560,
-        180
+        800,
+        480
       ],
-      "id": "00f24945-a30d-4aae-83c7-fc6b843c312b",
+      "id": "b3336805-9624-4811-a2d5-8944deb96a59",
       "name": "Get Article Keywords"
     },
     {
@@ -545,10 +673,10 @@
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
-        800,
-        180
+        1080,
+        480
       ],
-      "id": "5babc8a3-d78e-4114-ab91-c92e59205119",
+      "id": "a033245b-5279-4741-b86e-cb8d2e0b960c",
       "name": "Aggregate to 1 array"
     },
     {
@@ -573,10 +701,10 @@
       "type": "@n8n/n8n-nodes-langchain.googleGemini",
       "typeVersion": 1.2,
       "position": [
-        1040,
-        180
+        1360,
+        480
       ],
-      "id": "64437eb9-5c4d-4f87-8cfe-e68b71356536",
+      "id": "a62bed09-9bcb-4564-a80b-7f994b46f27a",
       "name": "Article Generate"
     },
     {
@@ -614,10 +742,10 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        1280,
-        180
+        1640,
+        480
       ],
-      "id": "751d5229-2af1-487a-b8aa-8641e8352a6d",
+      "id": "666ddf45-2336-45f9-9d8e-07b83d299493",
       "name": "Reply to User"
     },
     {
@@ -636,10 +764,10 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        -160,
-        420
+        -40,
+        1020
       ],
-      "id": "f61e350b-4ddd-4524-aff8-4171d2264ac0",
+      "id": "99b4cc36-99bb-460f-a711-569979f9caf4",
       "name": "Review Reminder"
     },
     {
@@ -649,10 +777,10 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -160,
-        620
+        -40,
+        1360
       ],
-      "id": "9fb92f46-dc7e-4bd0-97e5-4326703cbe83",
+      "id": "1a6bf877-13e8-400a-be29-3304bd231d09",
       "name": "add new Vab"
     },
     {
@@ -683,10 +811,10 @@
       "type": "n8n-nodes-base.notion",
       "typeVersion": 2.2,
       "position": [
-        80,
-        620
+        240,
+        1360
       ],
-      "id": "4dd9dc1b-1dcb-4a86-945a-ba686c6e20f1",
+      "id": "86b095a8-0c03-4f80-81f4-95936d93c27a",
       "name": "Check Existing in Notion",
       "alwaysOutputData": true
     },
@@ -697,10 +825,10 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        320,
-        620
+        520,
+        1360
       ],
-      "id": "6205f8c8-9648-4012-86a3-e7e56bd67f1d",
+      "id": "90041cbf-43b1-4829-a40d-9e404f74ae24",
       "name": "Filter New Words",
       "executeOnce": true
     },
@@ -715,7 +843,7 @@
           },
           "conditions": [
             {
-              "id": "15eb43e7-68c4-4cdd-87d5-a498f945a5b5",
+              "id": "7d420ace-c191-44a7-b31c-9d0cd2c8344a",
               "leftValue": "={{ Boolean($json.hasNew) }}",
               "rightValue": "",
               "operator": {
@@ -732,10 +860,10 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        560,
-        620
+        800,
+        1360
       ],
-      "id": "58814ce5-bbe3-47eb-a17d-09138ac579d1",
+      "id": "e379f257-6392-44af-a15f-c2a5af0b14e3",
       "name": "Has New Words"
     },
     {
@@ -750,10 +878,10 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        800,
-        740
+        1080,
+        1500
       ],
-      "id": "0393cca8-81e3-4da4-8a88-9ce0911dc31a",
+      "id": "654bad71-e9e8-403f-a915-81f4058d58cc",
       "name": "Already Exists Reply",
       "executeOnce": true
     },
@@ -765,10 +893,10 @@
       "type": "n8n-nodes-base.googleTranslate",
       "typeVersion": 2,
       "position": [
-        800,
-        560
+        1080,
+        1320
       ],
-      "id": "3cc683bd-4f90-4535-8ebd-51999c331c60",
+      "id": "c3c1a63a-bd22-4a7e-b710-0601edc6ab6b",
       "name": "Translate to target Language"
     },
     {
@@ -800,10 +928,10 @@
       "type": "n8n-nodes-base.notion",
       "typeVersion": 2.2,
       "position": [
-        1040,
-        560
+        1360,
+        1320
       ],
-      "id": "545220bb-ccf0-45fe-b4d7-f229d999d3a5",
+      "id": "f6aeee97-dbfa-4d9a-9135-e9d722db0390",
       "name": "Create a elaborate"
     },
     {
@@ -818,10 +946,10 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        1280,
-        560
+        1640,
+        1320
       ],
-      "id": "7a17778f-ef31-4a2e-a3ce-dbcff10a4399",
+      "id": "4765c424-3413-43de-9df1-a4a0508a5245",
       "name": "Send a text message1",
       "executeOnce": true
     },
@@ -837,10 +965,10 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        -160,
-        840
+        -40,
+        1840
       ],
-      "id": "d8e842d1-e616-4d2b-ad95-c608046c2d11",
+      "id": "7a941194-c98e-4615-87de-0c7a011d2166",
       "name": "Reply for help command"
     }
   ],
