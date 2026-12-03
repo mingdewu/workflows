@@ -1,0 +1,378 @@
+{
+  "name": "AI-powered Youtube video summarization&analysis",
+  "nodes": [
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3ee42e4c-3cee-4934-97e7-64c96b5691ed",
+              "name": "youtubeUrl",
+              "type": "string",
+              "value": "={{ $('Receive Youtube link').item.json.message.text }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "554c37c2-4465-4c96-8f5b-547b4a6b77bc",
+      "name": "Get YouTube URL",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        208,
+        48
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "jsCode": "const extractYoutubeId = (url) => {\n  // Regex pattern that matches both youtu.be and youtube.com URLs\n  const pattern = /(?:youtube\\.com\\/(?:[^\\/]+\\/.+\\/|(?:v|e(?:mbed)?)\\/|.*[?&]v=)|youtu\\.be\\/)([^\"&?\\/\\s]{11})/;\n  const match = url.match(pattern);\n  return match ? match[1] : null;\n};\n\n// Input URL from previous node\nconst youtubeUrl = items[0].json.youtubeUrl; // Adjust this based on your workflow\n\n// Process the URL and return the video ID\nreturn [{\n  json: {\n    videoId: extractYoutubeId(youtubeUrl)\n  }\n}];\n"
+      },
+      "id": "c0e6da41-548f-4ee2-acc6-dce96b5b6e6b",
+      "name": "YouTube Video ID",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        400,
+        48
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "resource": "video",
+        "operation": "get",
+        "videoId": "={{ $json.videoId }}",
+        "options": {}
+      },
+      "id": "1db35b98-5190-4a6d-b9cf-9cf94226f42d",
+      "name": "Get YouTube Video",
+      "type": "n8n-nodes-base.youTube",
+      "position": [
+        608,
+        48
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=请分析以下 YouTube 视频字幕，并按照以下规则生成一份结构化的中文总结：\n\n## 重要语言规则（IMPORTANT LANGUAGE RULE）：\n1. 无论原始字幕是什么语言（英语、日语、韩语或其他语言），**必须将所有分析与总结内容翻译并统一使用简体中文输出**。\n2. 保留重要的专有名词、技术术语、人名、作品名或关键数据（可在中文后附注原文，如：关键词 (Keyword)）。\n3. 严禁捏造字幕中未提及的信息。\n\n## 内容与排版要求：\n1. 在每个章节下，仅列出最核心的概念和要点，保持解释简明扼要，确保技术与事实的准确性。\n2. 使用简单的单层无序列表（-），不要使用多层嵌套列表，也不要使用 Markdown 表格（以便于在消息软件中清晰阅读）。\n3. 使用 **加粗** 突出显示核心术语和关键概念。\n\n## 输出格式（请严格按以下结构输出）：\n\n# 核心总结\n用简练的中文提供视频内容的整体概述（包含背景或核心定义）。\n\n# 主要话题\n## 话题 1：[填写具体话题名称]\n- **核心概念**：[简明解释与主要特征]\n- **具体细节**：[实现细节、案例或优缺点分析]\n\n## 话题 2：[填写具体话题名称]\n- **核心概念**：[简明解释与主要特征]\n- **具体细节**：[实现细节、案例或优缺点分析]\n\n#\n以下是需要分析的视频字幕文本：{{ $('transcript').item.json.content }}"
+      },
+      "id": "37ceef60-1438-4ad6-b9e4-1b855e89e2a7",
+      "name": "Summarize & Analyze Transcript",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "position": [
+        608,
+        320
+      ],
+      "typeVersion": 1.4
+    },
+    {
+      "parameters": {
+        "fieldsToSummarize": {
+          "values": [
+            {
+              "aggregation": "concatenate",
+              "field": "content",
+              "separateBy": " "
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6cbd9c7c-dd7f-46ca-80a4-1a338996b41c",
+      "name": "Concatenate",
+      "type": "n8n-nodes-base.summarize",
+      "position": [
+        400,
+        320
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "bf132004-6636-411f-9d85-0c696fda84c4",
+              "name": "summary",
+              "type": "string",
+              "value": "={{ $json.text }}"
+            },
+            {
+              "id": "63c8d0e3-685c-488a-9b45-363cf52479ea",
+              "name": "topics",
+              "type": "array",
+              "value": "=[]"
+            },
+            {
+              "id": "171f30cf-34e9-42f3-8735-814024bfde0b",
+              "name": "title",
+              "type": "string",
+              "value": "={{ $('Get YouTube Video').item.json.snippet.title }}"
+            },
+            {
+              "id": "7f26f5a3-e695-49d1-b1e8-9260c31f1b3d",
+              "name": "description",
+              "type": "string",
+              "value": "={{ $('Get YouTube Video').item.json.snippet.description }}"
+            },
+            {
+              "id": "d0594232-cb39-453c-b015-3b039c098e1f",
+              "name": "id",
+              "type": "string",
+              "value": "={{ $('Get YouTube Video').item.json.id }}"
+            },
+            {
+              "id": "17b6ca08-ce89-4467-bd25-0d2d182f7a8b",
+              "name": "youtubeUrl",
+              "type": "string",
+              "value": "={{ $('Get YouTube URL').item.json.youtubeUrl }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b025eae7-0b15-4dae-96da-be2c011e31b3",
+      "name": "Response Object",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        960,
+        320
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "url": "=https://api.supadata.ai/v1/transcript?url=https://www.youtube.com/watch?v={{ $json.id }}&text=true",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "YOUR_SUPADATA_API_KEY"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        944,
+        48
+      ],
+      "id": "6aaba2ce-7c87-42b3-be73-9f146240743a",
+      "name": "transcript",
+      "alwaysOutputData": false,
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Receive Youtube link').item.json.message.chat.id }}",
+        "text": "请稍后重试",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        64
+      ],
+      "id": "469cb23b-22c5-4520-a883-1cc610185f7c",
+      "name": "message report"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Send a text message').item.json.result.chat.id }}",
+        "text": "={{\n(() => {\n  const escapeHtml = (value) =>\n    String(value ?? '')\n      .replace(/&/g, '&amp;')\n      .replace(/</g, '&lt;')\n      .replace(/>/g, '&gt;');\n\n  return `📺 ${escapeHtml($json.title)}\n\n🔗 ${escapeHtml($json.youtubeUrl)}\n\n📝 视频总结\n\n${escapeHtml($json.summary)}`;\n})()\n}}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "29f74d78-7968-48f3-a946-8a35882ef3fa",
+      "name": "Reply message",
+      "type": "n8n-nodes-base.telegram",
+      "position": [
+        1200,
+        432
+      ],
+      "typeVersion": 1.2
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.message.chat.id }}",
+        "text": "正在处理",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -16,
+        48
+      ],
+      "id": "b21e8bd0-5edd-445e-b753-ea1eb29478b8",
+      "name": "Send a text message"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -208,
+        48
+      ],
+      "id": "5fb147af-95cf-4917-b63d-bbba0a290025",
+      "name": "Receive Youtube link"
+    },
+    {
+      "parameters": {
+        "model": "deepseek-v4-pro",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatDeepSeek",
+      "typeVersion": 1,
+      "position": [
+        608,
+        496
+      ],
+      "id": "6756ad4c-0038-4886-8215-c17324bc7174",
+      "name": "DeepSeek Chat Model"
+    }
+  ],
+  "connections": {
+    "Get YouTube URL": {
+      "main": [
+        [
+          {
+            "node": "YouTube Video ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "YouTube Video ID": {
+      "main": [
+        [
+          {
+            "node": "Get YouTube Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get YouTube Video": {
+      "main": [
+        [
+          {
+            "node": "transcript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize & Analyze Transcript": {
+      "main": [
+        [
+          {
+            "node": "Response Object",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Concatenate": {
+      "main": [
+        [
+          {
+            "node": "Summarize & Analyze Transcript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Response Object": {
+      "main": [
+        [
+          {
+            "node": "Reply message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "transcript": {
+      "main": [
+        [
+          {
+            "node": "Concatenate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "message report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message": {
+      "main": [
+        [
+          {
+            "node": "Get YouTube URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receive Youtube link": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DeepSeek Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Summarize & Analyze Transcript",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}
