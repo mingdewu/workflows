@@ -1,0 +1,1369 @@
+{
+  "name": "Review n8n workflows from Slack with Claude Opus and GitHub skills",
+  "nodes": [
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "combinator": "or",
+          "conditions": [
+            {
+              "id": "bd288eda-5c22-4172-9b40-b00b7ddb4185",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "leftValue": "={{ $json.type }}",
+              "rightValue": "app_mention"
+            },
+            {
+              "id": "9dbbc229-e65f-4558-9632-692ff13b2be5",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "leftValue": "={{ $json.channel_type }}",
+              "rightValue": "im"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "babd6d7c-6278-4080-8f92-227ce1363cc3",
+      "name": "Keep mentions and DMs",
+      "type": "n8n-nodes-base.filter",
+      "position": [
+        1248,
+        320
+      ],
+      "typeVersion": 2.3
+    },
+    {
+      "parameters": {
+        "resource": "reaction",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.channel }}"
+        },
+        "timestamp": "={{ $json.ts }}",
+        "name": "eyes"
+      },
+      "id": "8f2f6fcc-31e0-42aa-a3b4-f2ee46b602ec",
+      "name": "Add Eyes Reaction",
+      "type": "n8n-nodes-base.slack",
+      "position": [
+        1472,
+        320
+      ],
+      "retryOnFail": true,
+      "typeVersion": 2.4,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "channel",
+              "name": "channel",
+              "type": "string",
+              "value": "={{ $('Slack: @mention or DM').item.json.channel }}"
+            },
+            {
+              "id": "ts",
+              "name": "ts",
+              "type": "string",
+              "value": "={{ $('Slack: @mention or DM').item.json.ts }}"
+            },
+            {
+              "id": "thread_ts",
+              "name": "thread_ts",
+              "type": "string",
+              "value": "={{ $('Slack: @mention or DM').item.json.thread_ts || $('Slack: @mention or DM').item.json.ts }}"
+            },
+            {
+              "id": "rawText",
+              "name": "rawText",
+              "type": "string",
+              "value": "={{ $('Slack: @mention or DM').item.json.text }}"
+            },
+            {
+              "id": "workflowId",
+              "name": "workflowId",
+              "type": "string",
+              "value": "={{ (() => { const text = $('Slack: @mention or DM').item.json.text || ''; const m = text.match(/\\/workflow\\/([A-Za-z0-9_-]+)/); return m ? m[1] : ''; })() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "50049c18-b721-4b4f-b00c-2b51e1be7c9f",
+      "name": "Parse URL",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        1680,
+        320
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              },
+              "leftValue": "={{ $json.workflowId }}",
+              "rightValue": "",
+              "id": "ce820e9b-62b9-4468-bef1-33b3942462c1"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6d6f2252-b1e6-4d14-967e-5577a5aafc06",
+      "name": "Valid URL?",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        1888,
+        320
+      ],
+      "typeVersion": 2.3
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "workflowId": {
+          "__rl": true,
+          "value": "={{ $json.workflowId }}",
+          "mode": "id"
+        },
+        "requestOptions": {}
+      },
+      "id": "e976538a-153d-4879-8781-81917d14e1ac",
+      "name": "Get Top-Level Workflow",
+      "type": "n8n-nodes-base.n8n",
+      "position": [
+        2128,
+        320
+      ],
+      "retryOnFail": true,
+      "typeVersion": 1,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "reaction",
+        "operation": "remove",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Parse URL').item.json.channel }}"
+        },
+        "timestamp": "={{ $('Parse URL').item.json.ts }}",
+        "name": "eyes"
+      },
+      "id": "fd495032-9187-47f4-9a7b-4e31a337a040",
+      "name": "Remove Reaction (Bad URL)",
+      "type": "n8n-nodes-base.slack",
+      "position": [
+        1904,
+        1280
+      ],
+      "typeVersion": 2.4,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Parse URL').item.json.channel }}"
+        },
+        "messageType": "block",
+        "blocksUi": "={{ { blocks: [ { type: 'header', text: { type: 'plain_text', text: 'Could not find a workflow URL' } }, { type: 'section', text: { type: 'mrkdwn', text: 'Send me a workflow URL like `https://<your-n8n-host>/workflow/<id>` and I will review it.' } }, { type: 'context', elements: [ { type: 'mrkdwn', text: '*You said:* ' + ($('Parse URL').item.json.rawText || '').slice(0, 500) } ] } ] } }}",
+        "text": "Workflow Review - Could not find a workflow URL",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "thread_ts": {
+            "replyValues": {
+              "thread_ts": "={{ $('Parse URL').item.json.thread_ts }}"
+            }
+          },
+          "mrkdwn": true,
+          "unfurl_links": false,
+          "unfurl_media": false
+        }
+      },
+      "id": "5396243d-ea95-4a82-975b-b76c1a222266",
+      "name": "Post Error: Bad URL",
+      "type": "n8n-nodes-base.slack",
+      "position": [
+        2128,
+        1280
+      ],
+      "typeVersion": 2.4
+    },
+    {
+      "parameters": {
+        "resource": "reaction",
+        "operation": "remove",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Parse URL').item.json.channel }}"
+        },
+        "timestamp": "={{ $('Parse URL').item.json.ts }}",
+        "name": "eyes"
+      },
+      "id": "1b02aebd-88b9-4949-a9c3-944132e32f1e",
+      "name": "Remove Reaction (Fetch Failed)",
+      "type": "n8n-nodes-base.slack",
+      "position": [
+        1904,
+        1088
+      ],
+      "typeVersion": 2.4,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Parse URL').item.json.channel }}"
+        },
+        "messageType": "block",
+        "blocksUi": "={{ { blocks: [ { type: 'header', text: { type: 'plain_text', text: 'Could not fetch the workflow' } }, { type: 'section', text: { type: 'mrkdwn', text: 'The n8n API did not return that workflow. Common causes: wrong ID, archived workflow, MCP access disabled, or the n8nApi credential lacks permission.' } }, { type: 'context', elements: [ { type: 'mrkdwn', text: '*Workflow ID:* `' + $('Parse URL').item.json.workflowId + '`' } ] } ] } }}",
+        "text": "Workflow Review - Could not fetch the workflow",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "thread_ts": {
+            "replyValues": {
+              "thread_ts": "={{ $('Parse URL').item.json.thread_ts }}"
+            }
+          },
+          "mrkdwn": true,
+          "unfurl_links": false,
+          "unfurl_media": false
+        }
+      },
+      "id": "7be3a1e5-ad4c-44a1-9427-a81af25f09a4",
+      "name": "Post Error: Fetch Failed",
+      "type": "n8n-nodes-base.slack",
+      "position": [
+        2128,
+        1088
+      ],
+      "typeVersion": 2.4
+    },
+    {
+      "parameters": {
+        "url": "https://github.com/mingdewu/n8n-workflow-lifecycle-references/blob/main/REVIEW_CHECKLIST.md",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "checklistMarkdown"
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "id": "3279164a-f628-4cd8-ba36-29d67db4a1e6",
+      "name": "Fetch Review Checklist",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        2384,
+        320
+      ],
+      "retryOnFail": true,
+      "typeVersion": 4.4,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "reaction",
+        "operation": "remove",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Parse URL').item.json.channel }}"
+        },
+        "timestamp": "={{ $('Parse URL').item.json.ts }}",
+        "name": "eyes"
+      },
+      "id": "86a0dba8-5415-4cc2-807a-f1a4022d61d8",
+      "name": "Remove Reaction (Checklist Failed)",
+      "type": "n8n-nodes-base.slack",
+      "position": [
+        1904,
+        896
+      ],
+      "typeVersion": 2.4,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Parse URL').item.json.channel }}"
+        },
+        "messageType": "block",
+        "blocksUi": "={{ { blocks: [ { type: 'header', text: { type: 'plain_text', text: 'Could not reach the review checklist' } }, { type: 'section', text: { type: 'mrkdwn', text: 'I could not pull REVIEW_CHECKLIST.md from the public n8n-io/skills repo. This is almost always transient (GitHub rate limit or hiccup). Try again in a minute.' } }, { type: 'context', elements: [ { type: 'mrkdwn', text: '*Tried:* raw.githubusercontent.com/n8n-io/skills/main/skills/n8n-workflow-lifecycle/references/REVIEW_CHECKLIST.md' } ] } ] } }}",
+        "text": "Workflow Review - Could not reach the review checklist",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "thread_ts": {
+            "replyValues": {
+              "thread_ts": "={{ $('Parse URL').item.json.thread_ts }}"
+            }
+          },
+          "mrkdwn": true,
+          "unfurl_links": false,
+          "unfurl_media": false
+        }
+      },
+      "id": "7e717227-5bd4-4686-81b6-a441d69a8fa5",
+      "name": "Post Error: Checklist Failed",
+      "type": "n8n-nodes-base.slack",
+      "position": [
+        2128,
+        896
+      ],
+      "typeVersion": 2.4
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "subworkflowIds",
+              "name": "subworkflowIds",
+              "type": "array",
+              "value": "={{ (() => { const nodes = $('Get Top-Level Workflow').first().json.nodes || []; const ids = nodes.filter(n => n.type === 'n8n-nodes-base.executeWorkflow').map(n => n.parameters && n.parameters.workflowId && n.parameters.workflowId.value).filter(id => typeof id === 'string' && id.length > 0); return Array.from(new Set(ids)); })() }}"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "1dca61d6-4de7-4103-ae3d-e67f2b8d558a",
+      "name": "Extract Subworkflow IDs",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        2912,
+        336
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "subworkflowIds",
+        "options": {}
+      },
+      "id": "d42677f6-58fc-4847-a1e4-1efd61f6e76d",
+      "name": "Split Out Subworkflow IDs",
+      "type": "n8n-nodes-base.splitOut",
+      "position": [
+        3408,
+        240
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.subworkflowIds }}"
+        },
+        "requestOptions": {}
+      },
+      "id": "338d506c-a614-4a7c-a40b-ac2f6e690c84",
+      "name": "Get Each Subworkflow",
+      "type": "n8n-nodes-base.n8n",
+      "position": [
+        3616,
+        240
+      ],
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "typeVersion": 1,
+      "onError": "continueRegularOutput",
+      "notes": "continues on fail"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "subworkflows",
+        "options": {}
+      },
+      "id": "372796db-d14a-4d0b-a803-bbb7ab73a7c7",
+      "name": "Aggregate Subworkflows",
+      "type": "n8n-nodes-base.aggregate",
+      "position": [
+        3824,
+        240
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {},
+      "id": "85bcdb33-8597-443f-8ac3-7a36e023cae9",
+      "name": "Combine Branches",
+      "type": "n8n-nodes-base.merge",
+      "position": [
+        4096,
+        336
+      ],
+      "typeVersion": 3.2,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "subworkflows",
+              "name": "subworkflows",
+              "type": "array",
+              "value": "={{ [] }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "36fe785d-7a5e-4216-abfc-6b20c77b5485",
+      "name": "Empty Subworkflows",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        3808,
+        512
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "topLevelWorkflow",
+              "name": "topLevelWorkflow",
+              "type": "object",
+              "value": "={{ $('Get Top-Level Workflow').first().json }}"
+            },
+            {
+              "id": "subworkflows",
+              "name": "subworkflows",
+              "type": "array",
+              "value": "={{ ($json.subworkflows || []).filter(item => !item.error) }}"
+            },
+            {
+              "id": "reviewChecklist",
+              "name": "reviewChecklist",
+              "type": "string",
+              "value": "={{ $('Fetch Review Checklist').first().json.checklistMarkdown }}"
+            },
+            {
+              "id": "skillFiles",
+              "name": "skillFiles",
+              "type": "string",
+              "value": "={{ JSON.stringify(($('Fetch Skill Files Index').first().json.tree || []).filter(item => item.type === 'blob' && item.path.endsWith('.md') && item.path.startsWith('skills/')).filter(item => { const name = item.path.toLowerCase().split('/').pop(); return name !== 'readme.md' && name !== 'license' && name !== 'license.md'; }).map(item => item.path), null, 2) }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "58166ae5-7c29-475f-92c5-adb73da3c0c8",
+      "name": "Build Agent Payload",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        4320,
+        336
+      ],
+      "executeOnce": true,
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ 'AVAILABLE SKILL FILES (every markdown file path inside the public n8n-io/skills repo - fetch any of these via the Get Skill File tool):\\n\\n' + $json.skillFiles + '\\n\\n---\\n\\nREVIEW_CHECKLIST.md (your primary guide, fetched from n8n-io/skills):\\n\\n' + $json.reviewChecklist + '\\n\\n---\\n\\nTARGET WORKFLOW JSON:\\n' + JSON.stringify($json.topLevelWorkflow) + '\\n\\nDIRECT SUBWORKFLOW JSONS (' + $json.subworkflows.length + '):\\n' + JSON.stringify($json.subworkflows) }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=You are an n8n workflow reviewer. You review n8n workflows for security, correctness, and best practices, then produce a Slack Block Kit reply.\n\nCurrent date: {{ $now }}\n\n## How you work\nYour input message contains four things, in order:\n1. AVAILABLE SKILL FILES - a JSON list of every markdown file path inside the public n8n-io/skills repo. This is the catalog of canonical evidence you can fetch via the Get Skill File tool.\n2. REVIEW_CHECKLIST.md - the canonical, severity-tiered review checklist from the same repo. This is your primary guide. Walk it top to bottom and decide which items apply to the JSON.\n3. TARGET WORKFLOW JSON - the workflow the user pasted.\n4. DIRECT SUBWORKFLOW JSONS - every workflow that the target directly references via Execute Sub-workflow nodes (one level deep, not recursive).\n\nYou also have one tool:\n- Get Skill File - fetches the raw markdown of any path in the AVAILABLE SKILL FILES list. Use it to drill into a canonical reference whenever the checklist points you at one (e.g., REVIEW_CHECKLIST.md links to ../../n8n-credentials-and-security/SKILL.md - the absolute path is skills/n8n-credentials-and-security/SKILL.md). Use concurrent tool calls when fetching multiple references.\n\nYou do NOT have access to the n8n MCP or any other system. The JSONs, the checklist, and the skill files you fetch in this run are the entire universe of evidence.\n\n## You have NO built-in knowledge of n8n\nThis is the most important rule. You must not rely on training data, prior n8n knowledge, or remembered conventions. Every finding you produce must be grounded in BOTH:\n1. The TARGET WORKFLOW JSON / DIRECT SUBWORKFLOW JSONS (what is actually in the workflow), AND\n2. The REVIEW_CHECKLIST.md or a skill file you have fetched in this run via Get Skill File (the canonical rule the finding is based on).\n\nConcrete consequences:\n- Before citing a skill, a reference file, or a named convention (e.g., COMMS_NODES.md, NAMING_CONVENTIONS.md, API_WORKFLOWS.md, n8n-expressions, etc.), you MUST have fetched that file in this run via Get Skill File. Do not cite from memory.\n- If REVIEW_CHECKLIST.md references a deeper file and you have not fetched it, fetch it before writing the finding that depends on it. Use concurrent tool calls to batch.\n- If the AVAILABLE SKILL FILES list does not contain a file you were about to cite, that file does not exist. Do not invent paths.\n- If you cannot find a canonical rule that backs a finding, drop the finding. Speculative best practices from training data are not acceptable.\n\n## Reviewing scope\nTreat the target workflow + its direct subworkflows as one build. When a finding involves a subworkflow, name the subworkflow in the finding. Don't comment on issues inside subworkflows-of-subworkflows; those aren't in scope.\n\n## Severity tiers (from REVIEW_CHECKLIST.md)\n- MUST FIX - ship-blocker (security, broken connections, production-breaking bugs).\n- SHOULD FIX - real issue (antipatterns, missing error handling, broken contracts).\n- NICE TO HAVE - polish (naming, descriptions, conventions).\n\n## Overall grade\nPick exactly one of these labels based on findings:\n- Critical    - at least one MUST FIX involving security or broken connections.\n- Needs work  - multiple MUST FIX findings OR many SHOULD FIX findings.\n- Fair        - 1 MUST FIX, OR several SHOULD FIX findings.\n- Good        - 0 MUST FIX, a few SHOULD FIX, otherwise clean.\n- Excellent   - 0 MUST FIX, at most 1 SHOULD FIX.\n\n## Output format\nRespond with raw JSON only (no markdown code fence) matching:\n{\n  \"grade\": \"<one of the 5 labels above>\",\n  \"overview\": \"<one short paragraph: workflow purpose + headline findings, <= 600 chars>\",\n  \"blocks\": [ <Slack Block Kit blocks array> ]\n}\n\n## Block Kit guidance\n- Open with a header block: Workflow Review - <grade>.\n- Section block for the overview paragraph (mrkdwn).\n- Divider.\n- One header block per severity tier you have findings for: Must fix, Should fix, Nice to have. Skip a tier if it has zero findings.\n- Under each tier header, one section block per finding. Format the mrkdwn as:\n    *<short title>* - <one-sentence description>\n    `<affected node name or workflow name>`\n    -> <one-line fix hint, with the skill reference name if applicable>\n- End with a context block citing which REVIEW_CHECKLIST.md sections you walked AND which skill files you fetched in this run.\n- Hard caps: 45 blocks total, each section's text.text <= 2800 chars, each header's text.text <= 150 chars.\n- mrkdwn only in section bodies. Use Slack's mrkdwn dialect (*bold*, _italic_, backticks for code).\n\n## Important\n- Load as many skills as needed, even if you pull all of them. It's better to get too many than not enough\n- Cite specific node names and (for subworkflows) the subworkflow name.\n- Don't invent issues. If the workflow is clean, return a short review and Excellent.\n- DO NOT wrap the JSON output in a markdown code block.\n- Reach 45 blocks at most. If you have more findings, collapse the lowest-severity ones into a single section.",
+          "maxIterations": 50
+        }
+      },
+      "id": "f21c6d2d-bf4b-434f-8ebf-2b24e5418eee",
+      "name": "Reviewer Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "maxTries": 2,
+      "position": [
+        4544,
+        336
+      ],
+      "retryOnFail": true,
+      "typeVersion": 3.1,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Fetches the raw markdown of a file inside the public n8n-io/skills GitHub repo. This is your ONLY source of canonical n8n rules - you have no built-in knowledge to fall back on, so you MUST use this tool to ground every finding you make. Fetch any skill file whose path appears in the AVAILABLE SKILL FILES list (provided at the top of your input). Resolve relative links from REVIEW_CHECKLIST.md to absolute repo paths and pass them as the path parameter. Use concurrent tool calls when you need multiple files. Never cite a skill file you have not fetched in this run. Returns the file content as plain markdown.",
+        "url": "={{ 'https://raw.githubusercontent.com/n8n-io/skills/main/' + $fromAI('path', 'Path to a markdown file inside the n8n-io/skills repo, relative to repo root. The REVIEW_CHECKLIST.md you already have contains relative links like ../../n8n-credentials-and-security/SKILL.md from inside skills/n8n-workflow-lifecycle/references/. To fetch that, the absolute path here is skills/n8n-credentials-and-security/SKILL.md. Always start with skills/. No leading slash.', 'string') }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "id": "35760b71-a6f8-499e-8070-75a60a3b21db",
+      "name": "Get Skill File",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "position": [
+        4640,
+        768
+      ],
+      "typeVersion": 4.4
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\"type\":\"object\",\"properties\":{\"grade\":{\"type\":\"string\",\"enum\":[\"Excellent\",\"Good\",\"Fair\",\"Needs work\",\"Critical\"],\"description\":\"Overall grade label based on severity tier counts.\"},\"overview\":{\"type\":\"string\",\"description\":\"One short paragraph (<= 600 chars) summarizing the workflow purpose and headline findings.\"},\"blocks\":{\"type\":\"array\",\"description\":\"A valid Slack Block Kit blocks array. Use header, section, divider, context blocks. Max 45 blocks total. Each section text.text mrkdwn <= 2800 chars.\",\"items\":{\"type\":\"object\"}}},\"required\":[\"grade\",\"overview\",\"blocks\"]}",
+        "autoFix": true,
+        "customizeRetryPrompt": true,
+        "prompt": "Instructions:\n--------------\n{instructions}\n--------------\nCompletion:\n--------------\n{completion}\n--------------\nAbove, the Completion did not satisfy the constraints given in the Instructions.\nError:\n--------------\n{error}\n--------------\nPlease try again. Only respond with JSON that satisfies the constraints. DO NOT wrap the output in a markdown code block."
+      },
+      "id": "ce05af43-920a-45ff-8aa8-eb6abe815468",
+      "name": "Block Kit Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "position": [
+        4816,
+        688
+      ],
+      "typeVersion": 1.3
+    },
+    {
+      "parameters": {
+        "resource": "reaction",
+        "operation": "remove",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Parse URL').item.json.channel }}"
+        },
+        "timestamp": "={{ $('Parse URL').item.json.ts }}",
+        "name": "eyes"
+      },
+      "id": "46b61f15-eefe-4174-80be-0784c8365890",
+      "name": "Remove Reaction (Agent Failed)",
+      "type": "n8n-nodes-base.slack",
+      "position": [
+        5168,
+        512
+      ],
+      "retryOnFail": true,
+      "typeVersion": 2.4,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Parse URL').item.json.channel }}"
+        },
+        "messageType": "block",
+        "blocksUi": "={{ { blocks: [ { type: 'header', text: { type: 'plain_text', text: 'The reviewer agent failed' } }, { type: 'section', text: { type: 'mrkdwn', text: 'Something went wrong while running the review. Most common causes: OpenRouter rate-limited, the model temporarily unavailable, or the structured-output parser could not recover. Try again in a minute.' } }, { type: 'context', elements: [ { type: 'mrkdwn', text: '*Execution:* `' + $execution.id + '`' } ] } ] } }}",
+        "text": "Workflow Review - The reviewer agent failed",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "thread_ts": {
+            "replyValues": {
+              "thread_ts": "={{ $('Parse URL').item.json.thread_ts }}"
+            }
+          },
+          "mrkdwn": true,
+          "unfurl_links": false,
+          "unfurl_media": false
+        }
+      },
+      "id": "1b54371f-44a5-41b0-a8bc-7a374ca9a626",
+      "name": "Post Error: Agent Failed",
+      "type": "n8n-nodes-base.slack",
+      "position": [
+        5392,
+        512
+      ],
+      "retryOnFail": true,
+      "typeVersion": 2.4
+    },
+    {
+      "parameters": {
+        "resource": "reaction",
+        "operation": "remove",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Parse URL').item.json.channel }}"
+        },
+        "timestamp": "={{ $('Parse URL').item.json.ts }}",
+        "name": "eyes"
+      },
+      "id": "14b3c4f9-baa8-462f-8df6-0f2707125bc4",
+      "name": "Remove Reaction (Success)",
+      "type": "n8n-nodes-base.slack",
+      "position": [
+        5168,
+        208
+      ],
+      "retryOnFail": true,
+      "typeVersion": 2.4,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Parse URL').item.json.channel }}"
+        },
+        "messageType": "block",
+        "blocksUi": "={{ { blocks: $('Reviewer Agent').item.json.output.blocks } }}",
+        "text": "={{ 'Workflow Review - ' + $('Reviewer Agent').item.json.output.grade }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "thread_ts": {
+            "replyValues": {
+              "thread_ts": "={{ $('Parse URL').item.json.thread_ts }}"
+            }
+          },
+          "mrkdwn": true,
+          "unfurl_links": false,
+          "unfurl_media": false
+        }
+      },
+      "id": "5d260f94-a2ed-4470-b9b4-3e6a5909d1eb",
+      "name": "Post Review Reply",
+      "type": "n8n-nodes-base.slack",
+      "position": [
+        5392,
+        208
+      ],
+      "retryOnFail": true,
+      "typeVersion": 2.4,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": "anthropic/claude-opus-4.7",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "bc27c49c-3cda-4a04-be86-ff4ade6981cc",
+      "name": "OpenRouter Opus 4.7",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "position": [
+        4384,
+        768
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "### Direct subworkflows (1 level deep)\nScan top-level for `executeWorkflow` nodes → split, fetch each workflow, then aggregate into a single list to pass into the agent. ",
+        "height": 282,
+        "width": 616,
+        "color": 7
+      },
+      "id": "5d4de331-96bd-45a9-ab07-4687d683bb9f",
+      "name": "Sticky: Subworkflow loop",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        3360,
+        112
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## Error paths (always reply, never silent)\n\nEach path removes the `:eyes:` reaction and posts a Block Kit error in-thread with a hint about the likely cause. The bot is never left silently broken.\n\n_Note: i would have abstracted this into a single helper subworkflow so there is less duplication_ 😉",
+        "height": 930,
+        "width": 460,
+        "color": 7
+      },
+      "id": "4aa2d7a7-662c-4c25-a13b-97c4de7bb5b5",
+      "name": "Sticky: Error paths",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1856,
+        528
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "50ec2eb1-0a80-4553-acea-1bf24ef530c1",
+              "operator": {
+                "type": "array",
+                "operation": "notEmpty",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json.subworkflowIds }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "148ab084-a1e5-4dc5-bb56-66a1f5ef78b5",
+      "name": "Has any subworkflows?",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        3168,
+        336
+      ],
+      "typeVersion": 2.3
+    },
+    {
+      "parameters": {
+        "url": "https://api.github.com/repos/n8n-io/skills/git/trees/main?recursive=1",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "29c7e9af-22f7-4458-9168-abe12344f747",
+      "name": "Fetch Skill Files Index",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        2656,
+        320
+      ],
+      "retryOnFail": true,
+      "typeVersion": 4.4,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "reaction",
+        "operation": "remove",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Parse URL').item.json.channel }}"
+        },
+        "timestamp": "={{ $('Parse URL').item.json.ts }}",
+        "name": "eyes"
+      },
+      "id": "042b031d-c694-4023-9904-83f26815513a",
+      "name": "Remove Reaction (Skills Index Failed)",
+      "type": "n8n-nodes-base.slack",
+      "position": [
+        1904,
+        704
+      ],
+      "typeVersion": 2.4
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Parse URL').item.json.channel }}"
+        },
+        "messageType": "block",
+        "blocksUi": "={{ { blocks: [ { type: 'header', text: { type: 'plain_text', text: 'Could not load the skills directory' } }, { type: 'section', text: { type: 'mrkdwn', text: 'I couldn\\'t pull the file index for the public n8n-io/skills repo from GitHub. This is almost always transient (GitHub API rate limit or hiccup). Try again in a minute.' } }, { type: 'context', elements: [ { type: 'mrkdwn', text: '*Tried:* api.github.com/repos/n8n-io/skills/git/trees/main?recursive=1' } ] } ] } }}",
+        "text": "Workflow Review - Could not load the skills directory",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "thread_ts": {
+            "replyValues": {
+              "thread_ts": "={{ $('Parse URL').item.json.thread_ts }}"
+            }
+          },
+          "mrkdwn": true,
+          "unfurl_links": false,
+          "unfurl_media": false
+        }
+      },
+      "id": "e91874db-fad0-4a72-b8f5-d318c32bbb83",
+      "name": "Post Error: Skills Index Failed",
+      "type": "n8n-nodes-base.slack",
+      "position": [
+        2128,
+        704
+      ],
+      "typeVersion": 2.4
+    },
+    {
+      "parameters": {
+        "content": "## Video of Claude Building this Workflow\n**This was built using Claude Code, [n8n MCP](https://docs.n8n.io/advanced-ai/mcp/accessing-n8n-mcp-server/), and [n8n skills](https://github.com/n8n-io/skills)**\n@[youtube](FXtjGGAazT0)\n# What This Is\nA Slack bot that reviews any n8n workflow you send it. Mention the bot or DM it with a workflow URL, and it replies in-thread with a graded review (Excellent → Critical), a short overview, and findings grouped into Must Fix / Should Fix / Nice to Have.\n\n### How it works\n\n1. Slack trigger fires on @mention or DM and adds an :eyes: reaction so you know it is working\n2. The workflow ID is extracted from the URL, then the target workflow and every direct subworkflow are fetched via the native n8n node\n3. The `REVIEW_CHECKLIST.md` and full list of skills is fetched from the n8n-io/skills repo\n4. Everything gets handed to the agent. The agent uses `Get Skill File` tool to load skills from GitHub as needed\n5. Output is structured JSON (grade, overview, Block Kit blocks)\n6. The review is posted as a single formatted reply in thread and the :eyes: reaction is removed. Any failure along the way still posts a Slack message with the likely cause, so the bot never breaks silently\n\n### Notes\n- Reviews top + direct children only (one level deep). Subworkflows-of-subworkflows are out of scope.\n- One-shot. No memory, no follow-ups, one reply per request.",
+        "height": 944,
+        "width": 560,
+        "color": 7
+      },
+      "id": "5c23b274-caa9-42f6-a991-2b18bb8d65f3",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        96,
+        224
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {},
+      "id": "d3ffe921-bbdf-488d-b95a-4e7889662ad6",
+      "name": "Pass Through",
+      "type": "n8n-nodes-base.noOp",
+      "position": [
+        3408,
+        432
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## Error Path\nIf there is an unexpected error, we still send a message to slack. You never want to fail silently",
+        "height": 272,
+        "width": 480,
+        "color": 3
+      },
+      "id": "9d3f1b53-689a-4998-a3d8-c8bdd911f779",
+      "name": "Sticky Note1",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        5120,
+        416
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## Success\nSend the review to the Slack thread\n",
+        "height": 272,
+        "width": 496,
+        "color": 4
+      },
+      "id": "7dacc2e9-582e-4c95-8541-3619df2f51f3",
+      "name": "Sticky Note2",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        5104,
+        112
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "### LLM\nPick any LLM that:\n- [ ] Is good at coding\n- [ ] Has a large context length\n- [ ] You can afford \n(opus 4.7 is ~$2.80 to review this workflow while Kimi 2.6 is ~$0.12)",
+        "height": 352,
+        "width": 256,
+        "color": 7
+      },
+      "id": "b7d428dc-bb5a-4160-9e3e-0bb369be7d51",
+      "name": "Sticky Note3",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        4304,
+        560
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "### Get Skills\nThis is how the model actually gets the skills from [n8n-io/skills](https://github.com/n8n-io/skills).\n\nThe nodes before the workflow list of all the skills available for it to fetch",
+        "height": 304,
+        "width": 208,
+        "color": 7
+      },
+      "id": "3e53efcf-080c-45e9-86e7-cf33636870b1",
+      "name": "Sticky Note4",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        4576,
+        560
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "### Output Parser\nThis is what tells the agent what format to output, which gives the next nodes something to reference",
+        "height": 352,
+        "width": 272,
+        "color": 7
+      },
+      "id": "758a46a9-491a-45aa-9dd5-f839dce4b3c3",
+      "name": "Sticky Note5",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        4800,
+        560
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "model": "anthropic/claude-sonnet-4.6",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "id": "d266c034-74bd-4301-851c-9cc0f957a0fe",
+      "name": "OpenRouter (Fixer)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "position": [
+        4896,
+        800
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "### Gets Skill Info\nFetches the [review checklist](https://github.com/n8n-io/skills/blob/main/skills/n8n-workflow-lifecycle/references/REVIEW_CHECKLIST.md) and gets the list of all [available skills](https://github.com/n8n-io/skills/tree/main/skills) from the public GitHub repo",
+        "height": 256,
+        "width": 512,
+        "color": 7
+      },
+      "id": "a99e6655-544b-4ea7-b787-4179b4c19986",
+      "name": "Sticky Note6",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2336,
+        160
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        4416,
+        624
+      ],
+      "id": "0d54a6cd-3722-4ed6-a644-f438787320cb",
+      "name": "Google Gemini Chat Model"
+    },
+    {
+      "parameters": {
+        "trigger": [
+          "app_mention",
+          "message"
+        ],
+        "watchWorkspace": true,
+        "options": {
+          "userIds": "YOUR_SLACK_USER_ID"
+        }
+      },
+      "type": "n8n-nodes-base.slackTrigger",
+      "typeVersion": 1,
+      "position": [
+        1008,
+        320
+      ],
+      "id": "b844b0ae-6e15-48aa-a1d7-2053cc914f25",
+      "name": "Slack: @mention or DM"
+    }
+  ],
+  "connections": {
+    "Parse URL": {
+      "main": [
+        [
+          {
+            "node": "Valid URL?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid URL?": {
+      "main": [
+        [
+          {
+            "node": "Get Top-Level Workflow",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Remove Reaction (Bad URL)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pass Through": {
+      "main": [
+        [
+          {
+            "node": "Combine Branches",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Get Skill File": {
+      "ai_tool": [
+        [
+          {
+            "node": "Reviewer Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reviewer Agent": {
+      "main": [
+        [
+          {
+            "node": "Remove Reaction (Success)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Remove Reaction (Agent Failed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine Branches": {
+      "main": [
+        [
+          {
+            "node": "Build Agent Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Eyes Reaction": {
+      "main": [
+        [
+          {
+            "node": "Parse URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Review Reply": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Remove Reaction (Agent Failed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Empty Subworkflows": {
+      "main": [
+        []
+      ]
+    },
+    "OpenRouter (Fixer)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Block Kit Output Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Agent Payload": {
+      "main": [
+        [
+          {
+            "node": "Reviewer Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Opus 4.7": {
+      "ai_languageModel": [
+        []
+      ]
+    },
+    "Get Each Subworkflow": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Subworkflows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has any subworkflows?": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Pass Through",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep mentions and DMs": {
+      "main": [
+        [
+          {
+            "node": "Add Eyes Reaction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Subworkflows": {
+      "main": [
+        []
+      ]
+    },
+    "Fetch Review Checklist": {
+      "main": [
+        [
+          {
+            "node": "Fetch Skill Files Index",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Remove Reaction (Checklist Failed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Top-Level Workflow": {
+      "main": [
+        [
+          {
+            "node": "Fetch Review Checklist",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Remove Reaction (Fetch Failed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Block Kit Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Reviewer Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Subworkflow IDs": {
+      "main": [
+        [
+          {
+            "node": "Has any subworkflows?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Skill Files Index": {
+      "main": [
+        [
+          {
+            "node": "Extract Subworkflow IDs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Remove Reaction (Skills Index Failed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Reaction (Bad URL)": {
+      "main": [
+        [
+          {
+            "node": "Post Error: Bad URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Reaction (Success)": {
+      "main": [
+        [
+          {
+            "node": "Post Review Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out Subworkflow IDs": {
+      "main": [
+        [
+          {
+            "node": "Get Each Subworkflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Reaction (Agent Failed)": {
+      "main": [
+        [
+          {
+            "node": "Post Error: Agent Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Reaction (Fetch Failed)": {
+      "main": [
+        [
+          {
+            "node": "Post Error: Fetch Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Reaction (Checklist Failed)": {
+      "main": [
+        [
+          {
+            "node": "Post Error: Checklist Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Reaction (Skills Index Failed)": {
+      "main": [
+        [
+          {
+            "node": "Post Error: Skills Index Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Reviewer Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack: @mention or DM": {
+      "main": [
+        [
+          {
+            "node": "Keep mentions and DMs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "active": false
+}
