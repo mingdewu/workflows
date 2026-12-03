@@ -33,16 +33,16 @@ flowchart TD
     HAS -->|False| PASS["Pass Through<br/>(NoOp)"]
     PASS --> CMB["Combine Branches<br/>(Merge)"]
 
-    HAS -.->|"True (当前快照待连线)"| SPL["Split Out Subworkflow IDs"]
+    HAS -->|True| SPL["Split Out Subworkflow IDs"]
     SPL --> GSUB["Get Each Subworkflow<br/>(n8n API 逐个获取)"]
     GSUB --> AGG["Aggregate Subworkflows"]
-    AGG -.->|"待连线至 Input 1"| CMB
+    AGG --> CMB
 
     CMB --> PAY["Build Agent Payload<br/>(组装主工作流/子工作流/清单/Skills 索引)"]
     PAY --> AGT["Reviewer Agent<br/>(LangChain AI Agent)"]
 
-    GM["Google Gemini Chat Model<br/>(models/gemini-2.5-flash, 默认已连线)"] -.->|ai_languageModel| AGT
-    OR["OpenRouter Opus 4.7<br/>(anthropic/claude-opus-4.7, 画布备选)"] -.->|未连线备用| AGT
+    GM["Google Gemini Chat Model<br/>(models/gemini-2.5-flash)"] -.->|ai_languageModel| AGT
+    OR["OpenRouter Opus 4.7<br/>(anthropic/claude-opus-4.7, 可选切换)"] -.->|可选模型| AGT
     TOOL["Get Skill File<br/>(HTTP Tool: 按需拉取 n8n-io/skills Markdown)"] -.->|ai_tool| AGT
     OP["Block Kit Output Parser<br/>(Structured Output + autoFix)"] -.->|ai_outputParser| AGT
     FIX["OpenRouter (Fixer)<br/>(anthropic/claude-sonnet-4.6, temp=0)"] -.->|ai_languageModel| OP
@@ -62,7 +62,7 @@ flowchart TD
    - `Block Kit Output Parser` 使用严格的 JSON Schema 约束 Agent 仅返回 `{ "grade", "overview", "blocks" }`，并限制 `blocks` 总数不超过 `45` 个、每个 `section` 的 `text.text` 不超过 `2800` 字符、每个 `header` 不超过 `150` 字符。
    - 解析器开启了 `autoFix: true` 与自定义重试提示词，并挂载温度设为 `0` 的 `OpenRouter (Fixer)`（`anthropic/claude-sonnet-4.6`）：当主模型输出不合法 JSON 或不符合 Schema 时，自动进行格式修复。
 3. **一级子工作流联合审查设计**
-   - `Extract Subworkflow IDs` 会扫描顶层工作流中所有 `n8n-nodes-base.executeWorkflow` 节点，提取去重后的 `workflowId` 列表（仅限 1 层直接子工作流，不递归深挖子工作流的子工作流），设计意图是将主工作流与直接子工作流合并为一个整体交由 Agent 共同审计。
+   - `Extract Subworkflow IDs` 会扫描顶层工作流中所有 `n8n-nodes-base.executeWorkflow` 节点，提取去重后的 `workflowId` 列表（仅限 1 层直接子工作流，不递归深挖子工作流的子工作流），将主工作流与直接子工作流合并为一个整体交由 Agent 共同审计。
 4. **线程交互与永不静默失败（Never Silent）**
    - 触发校验通过后，`Add Eyes Reaction` 立即给用户消息加上 `:eyes:` 表情反馈表示「正在处理」。
    - 无论审查成功还是在任意环节出错（URL 无法解析、拉取工作流失败、拉取 Checklist 失败、拉取 Skills 索引失败、Agent 执行失败或发送回复失败），工作流都会先移除 `:eyes:` 反应，并在原线程（`thread_ts || ts`）发送对应的 Slack Block Kit 提示卡片与排查方向，避免机器人「静默失联」。
@@ -125,15 +125,10 @@ flowchart TD
    - **可选切换**：
      - 若不想使用 OpenRouter，可将 `Block Kit Output Parser` 的 `Chat Model` 连线改接到 `Google Gemini Chat Model`（或另外挂载任意低温模型）。
      - 若希望使用原模板推荐的 **Claude Opus 4.7** 审查，为 **`OpenRouter Opus 4.7`** 绑定 `openRouterApi` 凭据，断开 `Google Gemini Chat Model` 与 `Reviewer Agent` 的连线，并将 `OpenRouter Opus 4.7` 连接到 `Reviewer Agent` 的 `Chat Model` 输入端。
-6. **核对审查清单 URL（建议调整为 Raw 地址）**
-   - 打开 **`Fetch Review Checklist`** 节点，当前 `URL` 为 GitHub 网页视图地址：
-     `https://github.com/mingdewu/n8n-workflow-lifecycle-references/blob/main/REVIEW_CHECKLIST.md`
-   - 建议修改为纯文本 Markdown 的 Raw 地址，避免拉取到 GitHub HTML 包装页：
-     - `https://raw.githubusercontent.com/mingdewu/n8n-workflow-lifecycle-references/main/REVIEW_CHECKLIST.md`
-     - 或使用 `n8n-io/skills` 官方最新清单：`https://raw.githubusercontent.com/n8n-io/skills/main/skills/n8n-workflow-lifecycle-official/references/REVIEW_CHECKLIST.md`
-7. **（可选）补全子工作流连线**
-   - 如果需要同时审计包含 `Execute Sub-workflow` 的目标工作流，按下方「注意事项与已知限制」补全画布上的子工作流分支连线。
-8. **保存并启用**
+6. **（可选）自定义审查清单 URL**
+   - 打开 **`Fetch Review Checklist`** 节点，可按需将 `URL` 指向自己的审查清单 Raw 地址，或官方 `n8n-io/skills` 清单：
+     `https://raw.githubusercontent.com/n8n-io/skills/main/skills/n8n-workflow-lifecycle-official/references/REVIEW_CHECKLIST.md`
+7. **保存并启用**
    - 保存工作流后，将右上角开关切换为 **Active**。
 
 ---
@@ -171,15 +166,3 @@ Nice to have
 
 Reviewed sections: <本次遍历的 REVIEW_CHECKLIST.md 章节> | Skills fetched: <本次调用 Get Skill File 拉取的技能文件列表>
 ```
-
----
-
-## 注意事项、当前状态与已知限制
-
-- **脱敏说明**：本仓库上传的 JSON 已移除原 n8n 实例 ID、版本 ID、Webhook UUID、全部凭据 ID/名称与本地调试 `pinData`，并将原触发用户 ID 替换为占位符 `YOUR_SLACK_USER_ID`，导入后需按前文重新绑定所有凭据并启用。
-- **审查清单地址为 `blob` 网页链接**：`Fetch Review Checklist` 当前保存的 URL 指向 GitHub `blob` 页面（返回 HTML 而非纯 Markdown），且 `Post Error: Checklist Failed` 错误卡片中的提示文本仍写有旧路径 `n8n-io/skills/main/skills/n8n-workflow-lifecycle/references/REVIEW_CHECKLIST.md`（官方仓库目录已更名为 `n8n-workflow-lifecycle-official`）。部署前请将 `Fetch Review Checklist` 的 URL 更新为 `raw.githubusercontent.com` 原始 Markdown 地址。
-- **子工作流分支在当前导出中未连线**：在当前导出的工作流快照中，`Has any subworkflows?` 的 `true` 分支、`Aggregate Subworkflows` 的输出以及 `Empty Subworkflows` 均处于未连接状态（目前仅 `Has any subworkflows? (false)` → `Pass Through` → `Combine Branches` 连通）。
-  - 如果目标工作流**不包含**子工作流，主路径可直接正常运行。
-  - 如果目标工作流**包含**子工作流节点并希望一并审查，请在画布上将 `Has any subworkflows?` 的 `true` 出口连至 `Split Out Subworkflow IDs`，并将 `Aggregate Subworkflows` 的输出连至 `Combine Branches` 的 Input 1（或按需要接入 `Empty Subworkflows`）。
-- **模型成本与能力要求**：画布便签提示应选择**代码能力强且上下文窗口较大**的 LLM（原模板作者估算使用 OpenRouter `Claude Opus 4.7` 审查本工作流单次约 2.80 美元，使用 `Kimi 2.6` 约 0.12 美元；当前导出已改为默认连接 `Google Gemini 2.5 Flash`）。若上下文过小，面对大型工作流 JSON 与多个 Skill 文档时可能截断或失败。
-- **GitHub API 限流与单次无记忆模式**：`Fetch Skill Files Index` 未配置 GitHub Token，受 GitHub REST API 匿名 60 次/小时/IP 的速率限制；本工作流为单次触发（One-shot）设计，无对话记忆，不支持在线程内连续追问，且 Slack Block Kit 回复上限为 45 个 Block。
