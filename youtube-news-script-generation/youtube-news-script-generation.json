@@ -1,0 +1,738 @@
+{
+  "name": "AI-generate-youtube-content-from-top-trends_v1.0",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      },
+      "id": "8d19ea11-cf67-4636-b61b-629997e36e69",
+      "name": "Daily Trend Research Run",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -16,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6b1ebebd-e49a-4e15-82ab-28244f1f1c1d",
+              "name": "nicheOne",
+              "value": "travel",
+              "type": "string"
+            },
+            {
+              "id": "0e1e5f93-bc2c-4c0f-b6e3-cee04f799d13",
+              "name": "nicheTwo",
+              "value": "tokyo",
+              "type": "string"
+            },
+            {
+              "id": "9d930d36-2416-4aa9-9b8f-5cc1e248da01",
+              "name": "language",
+              "value": "zh-CN",
+              "type": "string"
+            },
+            {
+              "id": "0df5547e-8598-46d0-bb42-8508d67df138",
+              "name": "targetDuration",
+              "value": "5-10 minutes",
+              "type": "string"
+            },
+            {
+              "id": "9a489395-791b-4610-9c05-58331385f0e0",
+              "name": "minimumScriptCharacters",
+              "value": 1800,
+              "type": "number"
+            },
+            {
+              "id": "3ae661af-7f8e-47df-a9de-2b4b46418dd7",
+              "name": "targetScriptCharacters",
+              "value": 2500,
+              "type": "number"
+            },
+            {
+              "id": "3b5cfbb8-d8e9-45c1-b4bf-65719a355243",
+              "name": "maximumScriptCharacters",
+              "value": 3200,
+              "type": "number"
+            },
+            {
+              "id": "4cf2cc9e-ef04-4e1a-9f31-642496ae3d3f",
+              "name": "maxExpansionAttempts",
+              "value": 3,
+              "type": "number"
+            },
+            {
+              "id": "5a728ca8-112b-4adc-8950-5cb4308b4f57",
+              "name": "telegram_chat_id",
+              "value": "YOUR_TELEGRAM_CHAT_ID",
+              "type": "string"
+            },
+            {
+              "id": "2cc806f5-cdf6-4576-b98e-d19c0a84b21f",
+              "name": "weaviateCollection",
+              "value": "YOUR_WEAVIATE_COLLECTION",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "10252628-0a4d-4358-b577-81d8cdbf7078",
+      "name": "Channel & Script Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        192,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://news.google.com/rss/search?q={{ encodeURIComponent($('Channel & Script Configuration').item.json.nicheOne + ' when:7d') }}&hl=en-US&gl=US&ceid=US:en",
+        "options": {}
+      },
+      "id": "9b80355c-8a0c-4859-b97c-f33e6f1536b2",
+      "name": "Read Travel Trend Feed",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        432,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://news.google.com/rss/search?q={{ encodeURIComponent($('Channel & Script Configuration').item.json.nicheTwo + ' when:7d') }}&hl=en-US&gl=US&ceid=US:en",
+        "options": {}
+      },
+      "id": "8d5139bc-93b0-46c7-9745-60863da6b7d5",
+      "name": "Read Tokyo Trend Feed",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        432,
+        400
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "c399cb1e-d69a-4030-9a58-ad4eb74b6eed",
+      "name": "Merge Trend Feeds",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        672,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const config = $('Channel & Script Configuration').item.json;\nconst seen = new Set();\nconst candidates = items.map((item) => ({ title: String(item.json.title || '').trim(), link: item.json.link || item.json.guid || '', publishedAt: item.json.isoDate || item.json.pubDate || '', summary: String(item.json.contentSnippet || item.json.content || '').replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim() })).filter((item) => item.title && item.link).filter((item) => { const key = item.title.toLowerCase(); if (seen.has(key)) return false; seen.add(key); return true; }).sort((a, b) => Date.parse(b.publishedAt || 0) - Date.parse(a.publishedAt || 0));\nif (!candidates.length) throw new Error('No trend candidates were returned. Check the RSS feeds or update the configured niches.');\nconst trend = candidates[0];\nreturn [{ json: { ...config, trend, sourceCandidates: candidates.slice(0, 10), dedupeKey: trend.title.toLowerCase().replace(/[^a-z0-9\\u4e00-\\u9fff]+/gi, '-').replace(/(^-|-$)/g, '') } }];"
+      },
+      "id": "62661d6d-84eb-4f6c-a8bc-6bd6f82f6a38",
+      "name": "Normalize & Select Trend",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        912,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { trend, sourceCandidates, targetDuration, targetScriptCharacters, nicheOne, nicheTwo } = $json;\nconst sources = [trend, ...sourceCandidates.filter((source) => source.link !== trend.link).slice(0, 4)];\nconst prompt = `你是一名严谨的中文 YouTube 旅行频道编导。请基于下列近期趋势，创作一个适合 ${targetDuration} 视频的完整中文口播文案。频道主题为 ${nicheOne} 和 ${nicheTwo}。\\n\\n趋势主题：${trend.title}\\n趋势摘要：${trend.summary}\\n资料来源：\\n${sources.map((source, index) => `${index + 1}. ${source.title}\\n${source.summary}\\n${source.link}`).join('\\n\\n')}\\n\\n硬性要求：\\n1. script 正文必须是约 ${targetScriptCharacters} 个中文字符，允许范围 2200–3000 字；不要只写摘要或提纲。\\n2. 内容必须包含：20秒开场 Hook、趋势背景、至少3个主体章节、具体旅行建议、风险/注意事项、总结和 CTA。\\n3. 仅使用来源中能够支持的事实；不确定、会变动或无法证实的内容必须在 fact_check_notes 中说明，不能编造价格、开放时间、法规、排名或具体数字。\\n4. 这是原创脚本，禁止复制其他创作者的文字、标题或叙述结构。\\n5. 口播正文使用自然简体中文，加入自然转场，不要用项目符号代替正文。\\n6. 只返回一个合法 JSON 对象，不要 Markdown 代码块。\\n\\n返回字段：{\\n  \"title\": \"不超过90字符的中文标题\",\\n  \"description\": \"适合 YouTube 的中文描述，包含来源链接和相关标签\",\\n  \"tags\": [\"标签\"],\\n  \"hook\": \"开场钩子\",\\n  \"outline\": [{\"section\":\"章节名\",\"purpose\":\"章节目的\"}],\\n  \"script\": \"完整中文口播文案，必须达到字数要求\",\\n  \"fact_check_notes\": \"事实核查和局限说明\",\\n  \"source_urls\": [\"https://...\"],\\n  \"estimated_duration_minutes\": 8\\n}`;\nreturn [{ json: { ...$json, scriptPrompt: prompt } }];"
+      },
+      "id": "11f62649-5bfb-47e3-9f04-4b9ee44a7b71",
+      "name": "Build Long-form Script Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1152,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.scriptPrompt }}",
+        "batching": {}
+      },
+      "id": "903c5b62-649c-463f-881f-8fe3f3460c1a",
+      "name": "Generate Initial Long-form Script",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        1392,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "8e6aad20-0c24-4826-ab5a-0a7dbb77d94a",
+      "name": "OpenAI Script Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1,
+      "position": [
+        1392,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const original = $('Build Long-form Script Prompt').item.json;\nconst raw = String($json.text ?? $json.output ?? $json.response ?? '').trim();\nconst cleaned = raw.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/i, '').trim();\nlet pkg;\ntry { pkg = JSON.parse(cleaned); } catch (error) { throw new Error(`Initial script model did not return valid JSON: ${error.message}`); }\nfor (const field of ['title','description','hook','outline','script','fact_check_notes','source_urls','estimated_duration_minutes']) { if (pkg[field] === undefined || pkg[field] === null || pkg[field] === '') throw new Error(`Initial script package is missing required field: ${field}`); }\nif (!Array.isArray(pkg.outline) || !Array.isArray(pkg.source_urls)) throw new Error('outline and source_urls must both be arrays.');\nconst script = String(pkg.script).trim();\nreturn [{ json: { ...original, scriptPackage: pkg, script, scriptCharacters: script.length, expansionAttempt: 0 } }];"
+      },
+      "id": "b3730160-1e1a-4d5e-942c-cdb3dc709ba3",
+      "name": "Parse Initial Script",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1888,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const pkg = $json.scriptPackage;\nconst script = String($json.script || pkg?.script || '').trim();\nconst min = Number($json.minimumScriptCharacters || 1800);\nif (!pkg || !script) throw new Error('No valid script package was produced.');\nif (script.length < min) throw new Error(`Generated script is still too short after ${$json.expansionAttempt || 0} expansion attempts (${script.length} characters; minimum ${min}).`);\nif (!Array.isArray(pkg.outline) || pkg.outline.length < 4) throw new Error('The final script must contain at least four outline sections.');\nif (!Array.isArray(pkg.source_urls) || pkg.source_urls.length === 0) throw new Error('The final script must contain at least one source URL.');\nconst trend = $json.trend;\nconst generatedAt = new Date().toISOString();\nconst summary = ['YouTube long-form script', `Title: ${pkg.title}`, `Trend: ${trend.title}`, `Duration target: ${$json.targetDuration}`, `Script characters: ${script.length}`, `Expansion attempts: ${$json.expansionAttempt || 0}`, `Hook: ${pkg.hook}`, `Outline: ${JSON.stringify(pkg.outline)}`, '', script, '', `Fact-check notes: ${pkg.fact_check_notes}`, `Sources: ${pkg.source_urls.join(' | ')}`].join('\\n');\nreturn [{ json: { summary, title: pkg.title, description: pkg.description, tags: Array.isArray(pkg.tags) ? pkg.tags : [], hook: pkg.hook, outline: pkg.outline, script, trend_title: trend.title, trend_url: trend.link, language: $json.language, target_duration: $json.targetDuration, dedupe_key: $json.dedupeKey, source_urls: pkg.source_urls, fact_check_notes: pkg.fact_check_notes, content_type: 'youtube_long_form_script', generated_at: generatedAt, estimated_duration_minutes: pkg.estimated_duration_minutes, script_characters: script.length, expansion_attempts: $json.expansionAttempt || 0 } }];"
+      },
+      "id": "0096032f-8edb-430f-b2d7-4879f3848d04",
+      "name": "Final Script Validation & Prepare Document",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        1136
+      ]
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $('Final Script Validation & Prepare Document').item.json.summary }}",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "content_type",
+                "value": "={{ $('Final Script Validation & Prepare Document').item.json.content_type }}"
+              },
+              {
+                "name": "title",
+                "value": "={{ $('Final Script Validation & Prepare Document').item.json.title }}"
+              },
+              {
+                "name": "trend_title",
+                "value": "={{ $('Final Script Validation & Prepare Document').item.json.trend_title }}"
+              },
+              {
+                "name": "trend_url",
+                "value": "={{ $('Final Script Validation & Prepare Document').item.json.trend_url }}"
+              },
+              {
+                "name": "dedupe_key",
+                "value": "={{ $('Final Script Validation & Prepare Document').item.json.dedupe_key }}"
+              },
+              {
+                "name": "language",
+                "value": "={{ $('Final Script Validation & Prepare Document').item.json.language }}"
+              },
+              {
+                "name": "target_duration",
+                "value": "={{ $('Final Script Validation & Prepare Document').item.json.target_duration }}"
+              },
+              {
+                "name": "script_characters",
+                "value": "={{ $('Final Script Validation & Prepare Document').item.json.script_characters }}"
+              },
+              {
+                "name": "expansion_attempts",
+                "value": "={{ $('Final Script Validation & Prepare Document').item.json.expansion_attempts }}"
+              },
+              {
+                "name": "generated_at",
+                "value": "={{ $('Final Script Validation & Prepare Document').item.json.generated_at }}"
+              },
+              {
+                "name": "source_urls",
+                "value": "={{ JSON.stringify($('Final Script Validation & Prepare Document').item.json.source_urls) }}"
+              },
+              {
+                "name": "fact_check_notes",
+                "value": "={{ $('Final Script Validation & Prepare Document').item.json.fact_check_notes }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "807a28aa-e53e-4354-8581-e13c9b12825f",
+      "name": "Load Script Document",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1,
+      "position": [
+        -112,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "chunkSize": 1200,
+        "chunkOverlap": 180,
+        "options": {}
+      },
+      "id": "23697e56-1c49-48ef-8f8b-1290f7d48051",
+      "name": "Split Long Script for Vector Storage",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        -112,
+        928
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "weaviateCollection": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Channel & Script Configuration').item.json.weaviateCollection }}"
+        },
+        "options": {
+          "textKey": "summary"
+        }
+      },
+      "id": "a01ad42e-d135-4388-9771-349f660deaaa",
+      "name": "Store Script in Weaviate",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreWeaviate",
+      "typeVersion": 1.2,
+      "position": [
+        -80,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Channel & Script Configuration').item.json.telegram_chat_id }}",
+        "text": "={{ $json.telegram_message }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "fa37f13f-40a4-46fc-bf00-64f3290e7cc2",
+      "name": "Notify Script Stored",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        432,
+        576
+      ],
+      "webhookId": "95db0f68-d7b1-4be4-b3bb-e8024a47d633"
+    },
+    {
+      "parameters": {
+        "content": "## Test phase: generate and store scripts only\\nGenerates a 5–10 minute Chinese YouTube script from recent travel/Tokyo trends. If the initial script is under 1800 Chinese characters, it is automatically expanded up to 3 times (configurable via maxExpansionAttempts). Only a final script passing validation is stored in the configured Weaviate collection.\\n\\nNo video rendering, TTS, image generation, YouTube upload, or publishing nodes are included. Workflow is disabled by default.",
+        "width": 1550
+      },
+      "id": "780528f6-9e6d-42d9-80de-0b85d6c96efc",
+      "name": "Workflow Scope",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -48
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Length policy\\n- Minimum: 1800 Chinese characters\\n- Target: 2500 Chinese characters\\n- Maximum reference: 3200 Chinese characters\\n- Automatic expansion: maximum 3 attempts (configurable via maxExpansionAttempts)\\n\\nShort outputs are not stored. If the expansion attempts still cannot reach the minimum, the workflow fails clearly so the original output can be inspected.",
+        "height": 180,
+        "width": 1240
+      },
+      "id": "c1f3d5bf-dccd-4720-af59-75c1773f86c3",
+      "name": "Length & Retry Policy",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        752,
+        1152
+      ]
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        1120
+      ],
+      "id": "06fe3b49-3777-4e6e-b975-6ba215506135",
+      "name": "Embeddings Google Gemini"
+    },
+    {
+      "parameters": {
+        "jsCode": "const pkg = $json.scriptPackage;\nconst currentLength = Number($json.scriptCharacters || 0);\nconst minimumLength = Number($json.minimumScriptCharacters || 1800);\nconst targetLength = Number($json.targetScriptCharacters || 2500);\nconst nextAttempt = Number($json.expansionAttempt || 0) + 1;\nif (!pkg || !pkg.script) throw new Error('No script package available for expansion.');\nconst missing = Math.max(0, targetLength - currentLength);\nconst expansionPrompt = `请扩写下面的中文 YouTube 长视频口播文案。当前正文${currentLength}字，最低${minimumLength}字，目标${targetLength}字，建议新增约${missing}字，这是第${nextAttempt}次扩写。\n要求：只扩写script字段；保留原有事实、来源、标题和核心观点；只能根据已有资料扩展；不得编造价格、时间、排名、政策或未经验证数字；补充背景、实际影响、建议、限制和自然转场；不要重复；不要生成视频、图片、配音或字幕说明；只返回合法JSON，不要Markdown代码块；字段必须保持title、description、tags、hook、outline、script、fact_check_notes、source_urls、estimated_duration_minutes。\n原始JSON：${JSON.stringify(pkg)}`;\nreturn [{ json: { ...$json, expansionPrompt, expansionAttempt: nextAttempt } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        864,
+        704
+      ],
+      "id": "86a7b196-5395-4b31-bd6d-64a26fb6d5b9",
+      "name": "Build Expansion Prompt"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.expansionPrompt }}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1104,
+        704
+      ],
+      "id": "cb8559c1-3d1f-46b3-8e1f-f9f01c3298ab",
+      "name": "Expand Script"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = String($json.text ?? $json.output ?? $json.response ?? '').trim();\nconst cleaned = raw.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/i, '').trim();\nlet pkg;\ntry { pkg = JSON.parse(cleaned); } catch (error) { throw new Error(`Expanded script is not valid JSON: ${error.message}`); }\nfor (const field of ['title','description','hook','outline','script','fact_check_notes','source_urls','estimated_duration_minutes']) {\n  if (pkg[field] === undefined || pkg[field] === null || pkg[field] === '') throw new Error(`Expanded script is missing required field: ${field}`);\n}\nif (!Array.isArray(pkg.outline) || !Array.isArray(pkg.source_urls)) throw new Error('Expanded outline and source_urls must be arrays.');\nconst script = String(pkg.script).trim();\nconst previous = $('Build Expansion Prompt').item.json;\nreturn [{ json: { ...previous, scriptPackage: pkg, script, scriptCharacters: script.length, expansionAttempt: Number(previous.expansionAttempt || 0) } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1552,
+        704
+      ],
+      "id": "b2343905-c070-4e22-8c27-d6e262519971",
+      "name": "Parse Expanded Script"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        1104,
+        880
+      ],
+      "id": "ded4cc54-abdf-4eb5-b9fd-788865269a94",
+      "name": "Google Gemini Chat Model"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "script-length-too-short",
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              },
+              "leftValue": "={{ Number($json.scriptCharacters || 0) }}",
+              "rightValue": "={{ Number($json.minimumScriptCharacters || 1800) }}"
+            },
+            {
+              "id": "expansion-attempts-available",
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              },
+              "leftValue": "={{ Number($json.expansionAttempt || 0) }}",
+              "rightValue": "={{ Number($json.maxExpansionAttempts || 3) }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1856,
+        864
+      ],
+      "id": "50b8c143-5f1a-4c0b-a040-3aa1639cdf92",
+      "name": "Check Script Expansion"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $('Final Script Validation & Prepare Document').item.json;\nif (!data.script) throw new Error('Final script is empty.');\nconst header = ['✅ YouTube 文案已生成并存入 Weaviate', '', `标题：${data.title}`, `趋势：${data.trend_title}`, `正文长度：${data.script_characters} 字`, `自动扩写次数：${data.expansion_attempts}`, `预计时长：${data.estimated_duration_minutes} 分钟`, '', '===== 完整文案 =====', ''].join('\\n');\nconst footer = ['', '===== 事实核查说明 =====', data.fact_check_notes || '无', '', '===== 来源 =====', ...(Array.isArray(data.source_urls) ? data.source_urls : [])].join('\\n');\nconst fullText = header + data.script + footer;\nconst maxLength = 3500;\nconst totalParts = Math.ceil(fullText.length / maxLength);\nreturn Array.from({ length: totalParts }, (_, index) => ({ json: { telegram_message: `第 ${index + 1}/${totalParts} 部分\\n\\n` + fullText.slice(index * maxLength, (index + 1) * maxLength) } }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        288,
+        576
+      ],
+      "id": "1df958a2-7689-4644-8434-7bbb4baaf796",
+      "name": "Prepare Telegram Script Messages"
+    }
+  ],
+  "connections": {
+    "Daily Trend Research Run": {
+      "main": [
+        [
+          {
+            "node": "Channel & Script Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Channel & Script Configuration": {
+      "main": [
+        [
+          {
+            "node": "Read Travel Trend Feed",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Tokyo Trend Feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Travel Trend Feed": {
+      "main": [
+        [
+          {
+            "node": "Merge Trend Feeds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Tokyo Trend Feed": {
+      "main": [
+        [
+          {
+            "node": "Merge Trend Feeds",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Trend Feeds": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Select Trend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize & Select Trend": {
+      "main": [
+        [
+          {
+            "node": "Build Long-form Script Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Long-form Script Prompt": {
+      "main": [
+        [
+          {
+            "node": "Generate Initial Long-form Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Script Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate Initial Long-form Script",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Initial Long-form Script": {
+      "main": [
+        [
+          {
+            "node": "Parse Initial Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Initial Script": {
+      "main": [
+        [
+          {
+            "node": "Check Script Expansion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Script Document": {
+      "ai_document": [
+        [
+          {
+            "node": "Store Script in Weaviate",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Long Script for Vector Storage": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Load Script Document",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Store Script in Weaviate",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Expand Script",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Script Expansion": {
+      "main": [
+        [
+          {
+            "node": "Build Expansion Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Final Script Validation & Prepare Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Expansion Prompt": {
+      "main": [
+        [
+          {
+            "node": "Expand Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expand Script": {
+      "main": [
+        [
+          {
+            "node": "Parse Expanded Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Expanded Script": {
+      "main": [
+        [
+          {
+            "node": "Check Script Expansion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final Script Validation & Prepare Document": {
+      "main": [
+        [
+          {
+            "node": "Store Script in Weaviate",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prepare Telegram Script Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Telegram Script Messages": {
+      "main": [
+        [
+          {
+            "node": "Notify Script Stored",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "pinData": {}
+}
